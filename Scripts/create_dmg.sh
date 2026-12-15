@@ -3,42 +3,29 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-
+source "$ROOT/version.env"
 APP_NAME=${APP_NAME:-HiDPIToggle}
-CONF=${1:-release}
-ARCHES=${ARCHES:-arm64}
+APP="$ROOT/$APP_NAME.app"
+DMG_NAME="${APP_NAME}-v${MARKETING_VERSION%.0}.dmg"
+DMGBUILD=${DMGBUILD:-dmgbuild}
 
-if [[ -f "$ROOT/version.env" ]]; then
-  # shellcheck disable=SC1091
-  source "$ROOT/version.env"
-fi
-VERSION=${MARKETING_VERSION:-1.0.0}
-DMG_NAME="${APP_NAME}-v${VERSION%.*}.dmg"
-
-APP="$ROOT/${APP_NAME}.app"
-if [[ ! -d "$APP" ]]; then
-  ARCHES="$ARCHES" APP_NAME="$APP_NAME" BUNDLE_ID=${BUNDLE_ID:-com.local.hidpitoggle} MENU_BAR_APP=${MENU_BAR_APP:-1} \
-    "$ROOT/Scripts/package_app.sh" "$CONF"
-fi
-
-BINARY="$APP/Contents/MacOS/$APP_NAME"
-ACTUAL_ARCHES=$(lipo -archs "$BINARY")
-if [[ "$ACTUAL_ARCHES" != *"arm64"* ]] || [[ "$ACTUAL_ARCHES" == *"x86_64"* ]]; then
-  echo "ERROR: Expected Apple Silicon (arm64) binary, got: $ACTUAL_ARCHES" >&2
+if ! command -v "$DMGBUILD" >/dev/null; then
+  echo 'Install dmgbuild 2.0.0 first. See the DMG section in README.md.' >&2
   exit 1
 fi
 
-DIST="$ROOT/dist"
-STAGING=$(mktemp -d)
+# Rebuild so the disk image always contains the current source and bundle version.
+ARCHES=arm64 APP_NAME="$APP_NAME" "$ROOT/Scripts/package_app.sh" "${1:-release}"
+codesign --verify --strict "$APP"
+[[ "$(lipo -archs "$APP/Contents/MacOS/$APP_NAME")" == arm64 ]] || {
+  echo "Expected an Apple Silicon app." >&2
+  exit 1
+}
+
+mkdir -p "$ROOT/dist"
+STAGING=$(mktemp -d "$ROOT/dist/installer.XXXXXX")
 trap 'rm -rf "$STAGING"' EXIT
-
-cp -R "$APP" "$STAGING/"
-ln -s /Applications "$STAGING/Applications"
-
-mkdir -p "$DIST"
-DMG_PATH="$DIST/$DMG_NAME"
-rm -f "$DMG_PATH"
-
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
-
-echo "Created $DMG_PATH (arm64, Apple Silicon only)"
+"$DMGBUILD" -s Scripts/DMG/settings.py -D "app=$APP" "$APP_NAME" "$STAGING/$DMG_NAME"
+hdiutil verify "$STAGING/$DMG_NAME"
+mv "$STAGING/$DMG_NAME" "$ROOT/dist/$DMG_NAME"
+echo "Created $ROOT/dist/$DMG_NAME"

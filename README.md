@@ -8,6 +8,10 @@
   <img src="https://img.shields.io/badge/Apple%20Silicon-M1%2B-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Silicon" />
   &nbsp;
   <img src="https://img.shields.io/badge/open%20source-MIT-34C759?style=for-the-badge" alt="Open source" />
+  &nbsp;
+  <a href="https://github.com/nipunyatawara-dev/HiDPI-Toggle/releases">
+    <img src="https://img.shields.io/github/downloads/nipunyatawara-dev/HiDPI-Toggle/total?style=for-the-badge&amp;label=Downloads&amp;color=0A84FF" alt="Total GitHub release downloads across all versions" />
+  </a>
 </p>
 
 <p align="center">
@@ -147,31 +151,36 @@ Registration points at the app's current location on disk. If you move `HiDPITog
 
 # Installation & Download
 
-### Option 1: Install with Homebrew (Recommended)
+Requires an Apple Silicon Mac running macOS 14 (Sonoma) or later. Connect an external monitor to use the display controls.
+
+### Homebrew
+
+For a new installation, use the [Homebrew tap](https://github.com/nipunyatawara-dev/homebrew-tap).
 
 ```bash
 brew install --cask nipunyatawara-dev/tap/hidpi-toggle
 ```
 
-### Option 2: Manual Download (.dmg)
+To upgrade an existing Homebrew installation, quit HiDPI Toggle first.
 
-Pre-built releases are available on the [Releases](https://github.com/nipunyatawara-dev/HiDPI-Toggle/releases) page.
+```bash
+brew update
+brew upgrade --cask nipunyatawara-dev/tap/hidpi-toggle
+```
 
-HiDPIToggle is ad-hoc signed, but it is not signed or notarized with an Apple Developer ID.
+### Download the DMG
 
-1. Download the DMG for your chosen release. The version 4.0 disk image is named `HiDPIToggle-v4.0.dmg`.
-2. Open the DMG and drag **HiDPIToggle** to **Applications**.
-3. Run this command **once** in Terminal:
+1. [Download HiDPIToggle v4.0 for Apple Silicon](https://github.com/nipunyatawara-dev/HiDPI-Toggle/releases/download/v4.0/HiDPIToggle-v4.0.dmg).
+2. Open the disk image and drag **HiDPIToggle** to **Applications**. Quit the previous version first if you’re upgrading.
+3. Eject the disk image and open **HiDPIToggle** from **Applications**.
 
-   ```bash
-   xattr -cr /Applications/HiDPIToggle.app
-   ```
+<img src="assets/03-installer.png" width="540" alt="Drag HiDPIToggle.app from the left side of the disk image to the Applications folder on the right">
 
-   Alternatively, try to open the app, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+### First launch
 
-4. Connect an external monitor, click the sparkle-TV icon in the menu bar, and choose the desired HiDPI, resolution, and refresh-rate settings.
+HiDPI Toggle is ad-hoc signed and unnotarized. If macOS blocks the app, verify that it came from the [official releases](https://github.com/nipunyatawara-dev/HiDPI-Toggle/releases), then follow [Apple’s instructions for Open Anyway](https://support.apple.com/en-us/102445) in **System Settings → Privacy & Security**.
 
-**Requirements:** macOS 14 (Sonoma) or later · Apple Silicon (M1 or later) · External monitor
+Click the sparkle TV icon in the menu bar and select a monitor to change its settings.
 
 <a name="build"></a>
 
@@ -216,6 +225,19 @@ xcode-select --install   # if you have not already
 Scripts/package_app.sh debug
 open HiDPIToggle.app
 ```
+
+### Build the DMG
+
+The installer uses Python 3.11 or later and [dmgbuild](https://dmgbuild.readthedocs.io/). Run these commands from the project root.
+
+```bash
+python3 -m venv .build/installer-venv
+source .build/installer-venv/bin/activate
+python -m pip install dmgbuild==2.0.0
+Scripts/create_dmg.sh release
+```
+
+The script rebuilds the app and verifies the disk image before placing it in `dist/`.
 
 ### App icon
 
