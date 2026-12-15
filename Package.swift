@@ -20,5 +20,9 @@ let package = Package(
             dependencies: ["CGSPrivate"],
             path: "Sources/HiDPIToggle"
         ),
+        .testTarget(
+            name: "HiDPIToggleTests",
+            dependencies: ["HiDPIToggle"]
+        ),
     ]
 )

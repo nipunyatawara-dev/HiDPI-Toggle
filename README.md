@@ -16,32 +16,37 @@
   </a>
 </p>
 
+[**HiDPI Toggle**](https://github.com/nipunyatawara-dev/HiDPI-Toggle) is a tiny macOS menu bar app for controlling external displays. Toggle HiDPI (Retina scaling), change resolution and refresh rate, rotate monitors, and arrange your desktop from the menu bar.
 
-[**HiDPI Toggle**](https://github.com/nipunyatawara-dev/HiDPI-Toggle) is a tiny macOS menu bar app for controlling external displays. Toggle HiDPI (Retina scaling), choose a resolution, and change the refresh rate without opening System Settings.
+<p align="center">
+  <img src="assets/01-menu-bar.png" width="540" alt="HiDPI Toggle 4.0 with two monitor tiles, a HiDPI switch, resolution, refresh rate, orientation and hardware brightness">
+</p>
 
 * One-click HiDPI toggle per external display from the menu bar
 * Hardware brightness over DDC/CI, with low-overhead software dimming as a fallback
 * Resolution picker for each connected external display
 * Refresh-rate picker for the selected resolution and HiDPI mode
+* Orientation picker for supported external monitors
+* Drag-and-drop arrangement for extended desktops, including the built-in screen
 * Direct mode switching — no virtual displays or mirroring
 * Shows resolution, refresh rate, and current HiDPI state for each monitor
 * Auto-refreshes when displays are connected or disconnected
 * Launch at Login via `SMAppService` (visible in System Settings → Login Items)
 * Built with SwiftPM — no Xcode project required
 
-## What's new in version 3
+## What's new in version 4
 
-* Change external-monitor brightness from the menu bar
-* Use hardware DDC/CI brightness when supported by the monitor and connection
-* Fall back to low-overhead software dimming when DDC/CI is unavailable
-* Reduce repeated display scans and coalesce screen-change notifications
-* Fix display-observer lifetime and DDC/CI capability detection
+* Click a monitor tile to switch displays. Each display has its own HiDPI switch and tiles for resolution, refresh rate, and orientation.
+* Rotate supported displays by 90°, 180°, or 270°, or return to 0°.
+* Drag screens into position in **Arrange** (⌘L) and preview the layout before applying it.
+* Adjust brightness while dragging and see whether the monitor uses DDC/CI or software dimming.
+* Keep the current refresh rate when switching modes, or use the highest available rate when needed.
 
-See [CHANGELOG.md](CHANGELOG.md) for the version 3 release notes and installation instructions.
+See the [4.0 changelog](CHANGELOG.md#hidpitoggle-40) for details.
 
 # Contents <!-- omit in toc -->
 
-- [What's new in version 3](#whats-new-in-version-3)
+- [What's new in version 4](#whats-new-in-version-4)
 - [What HiDPI Toggle is and isn't](#what-hidpi-toggle-is-and-isnt)
 - [Menu bar panel](#menu-bar-panel)
 - [How it works](#how-it-works)
@@ -58,27 +63,33 @@ See [CHANGELOG.md](CHANGELOG.md) for the version 3 release notes and installatio
 
 * **HiDPI Toggle is** a free, open-source utility for controlling HiDPI scaling, resolution, and refresh rate on external monitors. It unlocks hidden Retina scaling modes macOS already knows about but does not expose in System Settings.
 
-* **HiDPI Toggle is not** a full BetterDisplay replacement. It does not manage color profiles, virtual screens, advanced DDC controls, or display arrangements.
+* **HiDPI Toggle is not** a full BetterDisplay replacement. It does not manage color profiles, virtual screens, or advanced DDC controls.
 
 <a name="panel"></a>
 
 # Menu bar panel
 
-![](assets/01-menu-bar.png)
+Click the sparkle-TV icon in the menu bar to open the panel. The panel picks up colors from the desktop behind it and uses a solid background when **Reduce Transparency** is on. Both previews use simulated displays.
 
-Click the sparkle-TV icon in the menu bar to open the panel.
-
-* Each connected **external** monitor appears as a card with its name, resolution, and refresh rate
-* Adjust brightness with the **Brightness** slider; the app uses DDC/CI when verified and software dimming otherwise
-* Choose a supported resolution from the **Resolution** menu
-* Choose a supported refresh rate from the **Refresh Rate** menu
-* Flip the switch to enable or disable HiDPI for that display
-* Displays without a HiDPI variant at the current resolution show **HiDPI unavailable** and the switch is disabled
-* Errors (mode read failures, unsupported displays) appear inline in red
-* **Launch at Login** keeps the app running after reboot
-* **Quit HiDPI Toggle** exits the app — the selected display modes stay in place for the session
+* **Display selector** · Click a named tile to edit that external monitor. The selected tile is highlighted and matching names are numbered. The built-in screen appears in **Arrange**.
+* **Resolution and refresh rate** · Click a tile to see available choices. A tile without a chevron has a single choice.
+* **Orientation** · Choose 0°, 90°, 180°, or 270° on a supported external display. The app checks the resulting angle before refreshing the available modes.
+* **Arrange** (⌘L) · Open the desktop layout editor.
+* **HiDPI** · Switch between Retina and standard scaling. The switch is disabled when the opposite mode is unavailable at the current resolution.
+* **Brightness** · The panel shows whether the slider adjusts the physical backlight or uses software dimming. Software dimming ranges from 10% to 100%. Move the slider to 100% to remove dimming.
+* **Refresh** (⌘R) · Check connected displays and read brightness again, including after using a monitor’s physical controls. Errors appear on the affected display.
+* **Settings** (⌘,) · Enable or disable **Launch at Login**.
+* **Quit** (⌘Q) · Restore software dimming to the original display curve. Display modes and hardware brightness remain in place.
 
 The app lives in the menu bar only (`LSUIElement`); there is no Dock icon.
+
+### Arrange displays
+
+<img src="assets/02-arrange-displays.png" width="540" alt="Arrangement preview with two landscape displays and one portrait display">
+
+Drag the numbered rectangles to match the position of your screens. The editor snaps nearby edges and centers into alignment. The white bar marks the main display. Moving it in the preview adjusts the other screens relative to it.
+
+**Apply** updates all positions together for the current session. **Reset** restores the current desktop layout in the preview. **Back** discards pending edits. If a display connects, disconnects, or changes size, review the refreshed layout before applying again.
 
 <a name="how"></a>
 
@@ -91,19 +102,32 @@ HiDPI Toggle uses private CGS calls to read and switch display modes:
 * `CGSGetDisplayModeDescriptionOfLength` — reads the full mode list
 * `CGSConfigureDisplayMode` — switches resolutions or selects the hidden "same resolution, density 2.0" mode in place
 
-The resolution menu lists the modes available at the current display density and
-tries to preserve the current refresh rate when switching. For HiDPI modes, the
+The resolution menu lists the modes available at the current display density.
+Resolution and HiDPI changes preserve the current refresh rate when possible and
+otherwise choose the highest supported fixed rate. Each monitor has a cached
+mode list. The app validates the requested mode before switching and rebuilds
+the list on connection changes, wake, manual refresh, or a detected mode mismatch. For HiDPI modes, the
 GPU renders at 2× and downscales, so text and UI look much sharper at the same
 logical resolution. The refresh-rate menu lists the rates available for the
 current resolution and density. Turning the switch off selects the density 1.0
 mode again.
 
+Rotation uses macOS’s private MonitorPanel framework, loaded at runtime.
+The app checks support per display and waits up to ten seconds for
+`CGDisplayRotation` to confirm a change. Arrangement uses CoreGraphics
+display coordinates and `CGConfigureDisplayOrigin`.
+
 Brightness control first probes the monitor's DDC/CI VCP brightness command
-through the Apple-silicon display controller. DDC operations run away from the UI
-thread and rapid slider changes are coalesced. If the monitor does not return a
+through the Apple-silicon display controller. The app reuses a verified DDC
+connection and serializes monitor commands off the UI thread. During a drag,
+each display keeps only its latest pending brightness value. Failed writes
+return the slider to its last confirmed value. If the monitor does not return a
 valid brightness reply, the app uses a CoreGraphics gamma adjustment instead.
 This fallback does not change the physical backlight, but it visibly dims the
 screen without adding a composited overlay or continuous GPU workload.
+Software brightness is saved per monitor. If the monitor has no serial number,
+the app uses its display UUID. If a unique identity cannot be determined, the
+setting stays in memory for that connection only.
 
 The `probe/` folder contains the small research tools used to discover these hidden modes:
 
@@ -135,7 +159,7 @@ Pre-built releases are available on the [Releases](https://github.com/nipunyataw
 
 HiDPIToggle is ad-hoc signed, but it is not signed or notarized with an Apple Developer ID.
 
-1. Download `HiDPIToggle-v3.0.dmg`.
+1. Download the DMG for your chosen release. The version 4.0 disk image is named `HiDPIToggle-v4.0.dmg`.
 2. Open the DMG and drag **HiDPIToggle** to **Applications**.
 3. Run this command **once** in Terminal:
 
@@ -157,7 +181,7 @@ HiDPIToggle is ad-hoc signed, but it is not signed or notarized with an Apple De
 
 * macOS 14 (Sonoma) or later
 * Apple Silicon Mac (M1, M2, M3, M4, or later) — Intel Macs are not supported
-* Xcode Command Line Tools (Swift 6)
+* Xcode Command Line Tools (Swift 6.2 or newer)
 
 ```bash
 xcode-select --install   # if you have not already
@@ -175,8 +199,7 @@ xcode-select --install   # if you have not already
 2. Build a release `.app` bundle:
 
    ```bash
-   APP_NAME=HiDPIToggle BUNDLE_ID=com.local.hidpitoggle MENU_BAR_APP=1 \
-     Scripts/package_app.sh release
+   Scripts/package_app.sh release
    ```
 
 3. Open the app:
@@ -187,11 +210,11 @@ xcode-select --install   # if you have not already
 
    The sparkle-TV icon appears in the menu bar. Connect an external monitor, click the icon, and choose the desired HiDPI, resolution, and refresh-rate settings.
 
-### Debug build (terminal only)
+### Debug build
 
 ```bash
-swift build
-.build/debug/HiDPIToggle
+Scripts/package_app.sh debug
+open HiDPIToggle.app
 ```
 
 ### App icon
@@ -209,7 +232,7 @@ iconutil --convert icns --output Icon.icns Icon.iconset
 | Layer | Technology |
 | --- | --- |
 | **Language** | Swift 6 |
-| **UI** | SwiftUI (`MenuBarExtra`, `.menuBarExtraStyle(.window)`) |
+| **UI** | SwiftUI and Observation inside an AppKit `NSStatusItem` popover |
 | **Display APIs** | CoreGraphics + private CGS mode switching and IOKit DDC/CI bindings (`CGSPrivate` target) |
 | **Login item** | ServiceManagement (`SMAppService`) |
 | **Packaging** | SwiftPM + `Scripts/package_app.sh` (no `.xcodeproj`) |
@@ -219,8 +242,10 @@ iconutil --convert icns --output Icon.icns Icon.iconset
 
 # Limitations
 
-* **External displays only** — the built-in Mac display is filtered out
-* **Private APIs** — CGS mode-switch functions are undocumented Apple APIs; this app is not App Store–eligible (same situation as BetterDisplay for this feature)
+* **External display controls** — the built-in Mac display participates only in desktop arrangement
+* **Arrangement** — requires at least two active screens with mirroring turned off. The main display stays the same
+* **Orientation** — available on supported external displays while mirroring is off
+* **Private APIs** — CGS mode switching and MonitorPanel rotation use undocumented Apple APIs, so this app is not App Store–eligible (same situation as BetterDisplay for this feature)
 * **Session persistence** — resolution, refresh-rate, and HiDPI changes last for the current session; quitting the app does not revert them
 * **Hardware dependent** — available resolutions, refresh rates, and HiDPI variants depend on the monitor and connection; unsupported choices are not shown
 * **DDC/CI dependent** — hardware brightness requires a monitor, cable, adapter, and input that pass DDC/CI commands; otherwise the app uses software dimming and the physical backlight stays unchanged
@@ -233,11 +258,12 @@ iconutil --convert icns --output Icon.icns Icon.iconset
 Pull requests and issue reports are welcome.
 
 1. Fork the repo and create a feature branch
-2. Make your changes and verify the app still builds:
+2. Run the simulated display tests and package a release build:
 
    ```bash
-   APP_NAME=HiDPIToggle BUNDLE_ID=com.local.hidpitoggle MENU_BAR_APP=1 \
-     Scripts/package_app.sh release
+   swift test
+   Scripts/package_app.sh release
+   codesign --verify --strict HiDPIToggle.app
    ```
 
 3. Open a pull request with a clear description of what changed and why

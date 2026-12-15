@@ -2,7 +2,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
-#include <pthread.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <unistd.h>
@@ -27,7 +27,11 @@ extern IOReturn IOAVServiceWriteI2C(IOAVServiceRef service,
 static const uint32_t ddcChipAddress = 0x37;
 static const uint32_t ddcDataAddress = 0x51;
 static const uint8_t brightnessVCPCode = 0x10;
-static pthread_mutex_t ddcLock = PTHREAD_MUTEX_INITIALIZER;
+
+// All transactions run on the dedicated serial DDC queue in Swift.
+struct HDTDDCConnection {
+    IOAVServiceRef service;
+};
 
 static bool locationIsExternal(io_service_t service) {
     CFTypeRef value = IORegistryEntryCreateCFProperty(
@@ -232,34 +236,37 @@ static bool readBrightness(IOAVServiceRef service,
     return false;
 }
 
-int32_t HDTDDCProbeBrightness(CGDirectDisplayID display,
-                              uint16_t *currentValue,
-                              uint16_t *maximumValue) {
-    if (currentValue == NULL || maximumValue == NULL) {
-        return 0;
-    }
-
-    pthread_mutex_lock(&ddcLock);
+HDTDDCStatus HDTDDCOpen(CGDirectDisplayID display, HDTDDCRef *connection,
+                        uint16_t *current, uint16_t *maximum) {
+    if (!connection || !current || !maximum) return HDTDDCNoTransport;
+    *connection = NULL;
     IOAVServiceRef service = copyAVServiceForDisplay(display);
-    if (service == NULL) {
-        pthread_mutex_unlock(&ddcLock);
-        return 0;
+    if (!service) return HDTDDCNoTransport;
+    if (!readBrightness(service, current, maximum)) {
+        CFRelease(service);
+        return HDTDDCUnreadable;
     }
 
-    bool readable = readBrightness(service, currentValue, maximumValue);
-    CFRelease(service);
-    pthread_mutex_unlock(&ddcLock);
-    return readable ? 2 : 1;
+    HDTDDCRef handle = malloc(sizeof(*handle));
+    if (!handle) {
+        CFRelease(service);
+        return HDTDDCNoTransport;
+    }
+    handle->service = service;
+    *connection = handle;
+    return HDTDDCReady;
 }
 
-bool HDTDDCWriteBrightness(CGDirectDisplayID display, uint16_t value) {
-    pthread_mutex_lock(&ddcLock);
-    IOAVServiceRef service = copyAVServiceForDisplay(display);
-    if (service == NULL) {
-        pthread_mutex_unlock(&ddcLock);
-        return false;
+void HDTDDCClose(HDTDDCRef connection) {
+    if (connection) {
+        CFRelease(connection->service);
+        free(connection);
     }
+}
 
+bool HDTDDCWriteBrightness(HDTDDCRef connection, uint16_t value) {
+    if (!connection) return false;
+    IOAVServiceRef service = connection->service;
     uint8_t request[] = {
         0x84, 0x03, brightnessVCPCode,
         (uint8_t)(value >> 8), (uint8_t)(value & 0xFF), 0x00
@@ -275,7 +282,5 @@ bool HDTDDCWriteBrightness(CGDirectDisplayID display, uint16_t value) {
         ) == KERN_SUCCESS || wrote;
     }
 
-    CFRelease(service);
-    pthread_mutex_unlock(&ddcLock);
     return wrote;
 }

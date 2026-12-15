@@ -1,12 +1,17 @@
+import Observation
 import Foundation
 import ServiceManagement
 
-@MainActor
-final class LaunchAtLogin: ObservableObject {
-    @Published private(set) var isEnabled: Bool
-    @Published var lastError: String?
+@MainActor @Observable
+final class LaunchAtLogin {
+    private(set) var isEnabled: Bool
+    private(set) var lastError: String?
 
     init() {
+        isEnabled = SMAppService.mainApp.status == .enabled
+    }
+
+    func refresh() {
         isEnabled = SMAppService.mainApp.status == .enabled
     }
 

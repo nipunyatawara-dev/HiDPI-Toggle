@@ -5,10 +5,10 @@ CONF=${1:-release}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-APP_NAME=${APP_NAME:-MyApp}
-BUNDLE_ID=${BUNDLE_ID:-com.example.myapp}
+APP_NAME=${APP_NAME:-HiDPIToggle}
+BUNDLE_ID=${BUNDLE_ID:-com.local.hidpitoggle}
 MACOS_MIN_VERSION=${MACOS_MIN_VERSION:-14.0}
-MENU_BAR_APP=${MENU_BAR_APP:-0}
+MENU_BAR_APP=${MENU_BAR_APP:-1}
 SIGNING_MODE=${SIGNING_MODE:-}
 APP_IDENTITY=${APP_IDENTITY:-}
 
@@ -25,8 +25,12 @@ if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
   ARCH_LIST=("$HOST_ARCH")
 fi
 
+# SwiftPM can stamp the deployment target as the SDK, making AppKit inset
+# full-size popovers a second time. Pass the two versions independently.
+SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
 for ARCH in "${ARCH_LIST[@]}"; do
-  swift build -c "$CONF" --arch "$ARCH"
+  swift build -c "$CONF" --arch "$ARCH" \
+    -Xlinker -platform_version -Xlinker macos -Xlinker "$MACOS_MIN_VERSION" -Xlinker "$SDK_VERSION"
 done
 
 APP="$ROOT/${APP_NAME}.app"
@@ -77,10 +81,9 @@ PLIST
 build_product_path() {
   local name="$1"
   local arch="$2"
-  case "$arch" in
-    arm64|x86_64) echo ".build/${arch}-apple-macosx/$CONF/$name" ;;
-    *) echo ".build/$CONF/$name" ;;
-  esac
+  local bin_dir
+  bin_dir=$(swift build -c "$CONF" --arch "$arch" --show-bin-path) || return 1
+  echo "$bin_dir/$name"
 }
 
 verify_binary_arches() {
@@ -145,7 +148,7 @@ if [[ ${#SWIFTPM_BUNDLES[@]} -gt 0 ]]; then
 fi
 
 # Embed frameworks if any exist in the build folder.
-FRAMEWORK_DIRS=(".build/$CONF" ".build/${ARCH_LIST[0]}-apple-macosx/$CONF")
+FRAMEWORK_DIRS=("$PREFERRED_BUILD_DIR")
 for dir in "${FRAMEWORK_DIRS[@]}"; do
   if compgen -G "${dir}/*.framework" >/dev/null; then
     cp -R "${dir}/"*.framework "$APP/Contents/Frameworks/"

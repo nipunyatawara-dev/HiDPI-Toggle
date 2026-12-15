@@ -1,3 +1,17 @@
+# HiDPIToggle 4.0
+
+**Version 4.0.0 · Build 4**
+
+- Select a monitor by name, toggle HiDPI, and use matching tiles for resolution, refresh rate, and orientation. The panel uses native macOS materials and respects Reduce Transparency.
+- Choose an orientation on supported external displays. The app checks that macOS applied the rotation before updating mode choices.
+- Open **Arrange** (⌘L) to position extended displays, including the built-in screen. Preview edge and center alignment, reset edits, or apply the layout for the session.
+- Reuse display mode lists and verified DDC/CI connections. Rapid slider adjustments keep only the latest pending brightness value.
+- Return to the last confirmed brightness after a failed write. Software dimming now has a 10% minimum.
+- Disable unavailable HiDPI switches in either direction and choose the highest available refresh rate when the original rate is unavailable.
+- Keep settings separate for identical monitors and fix packaging on newer SwiftPM toolchains.
+
+See the [installation guide](README.md#download) for requirements and setup.
+
 # HiDPIToggle 3.0
 
 ### HiDPI scaling, brightness, resolution, and refresh-rate controls — from the menu bar

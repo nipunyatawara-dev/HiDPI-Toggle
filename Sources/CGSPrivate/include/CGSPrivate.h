@@ -35,13 +35,21 @@ void CGSGetCurrentDisplayMode(CGDirectDisplayID display, int *modeNum);
 CGError CGSConfigureDisplayMode(CGDisplayConfigRef config,
                                 CGDirectDisplayID display, int modeNum);
 
-// External display brightness over DDC/CI. The probe result is:
-// 0 = no matching transport, 1 = transport without a valid VCP reply,
-// 2 = readable brightness control.
-int32_t HDTDDCProbeBrightness(CGDirectDisplayID display,
-                              uint16_t *currentValue,
-                              uint16_t *maximumValue);
-bool HDTDDCWriteBrightness(CGDirectDisplayID display, uint16_t value);
+bool HDTCanRotateDisplay(CGDirectDisplayID display);
+bool HDTRequestRotation(CGDirectDisplayID display, int32_t degrees);
+
+// An open connection owns its validated service until HDTDDCClose.
+typedef struct HDTDDCConnection *HDTDDCRef;
+typedef enum {
+    HDTDDCNoTransport,
+    HDTDDCUnreadable,
+    HDTDDCReady
+} HDTDDCStatus;
+
+HDTDDCStatus HDTDDCOpen(CGDirectDisplayID display, HDTDDCRef *connection,
+                        uint16_t *current, uint16_t *maximum);
+bool HDTDDCWriteBrightness(HDTDDCRef connection, uint16_t value);
+void HDTDDCClose(HDTDDCRef connection);
 
 #ifdef __cplusplus
 }
